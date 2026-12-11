@@ -12,7 +12,7 @@ function sanitizeDraft(value) {
   return {name:String(draft.name || 'My growth dashboard').slice(0,80),metrics,widgets};
 }
 function validFilters(value={}) {
-  return {brand:['all',...creatives.map(c=>c.brand)].includes(value.brand)?value.brand:'all',program:['all',...creatives.map(c=>c.program)].includes(value.program)?value.program:'all',market:['all','India','International'].includes(value.market)?value.market:'all',period:[7,28].includes(+value.period)?+value.period:7};
+  return {brand:['all',...creatives.map(c=>c.brand)].includes(value.brand)?value.brand:'all',program:['all',...creatives.map(c=>c.program)].includes(value.program)?value.program:'all',market:normalizeMarket(value.market),period:[7,28].includes(+value.period)?+value.period:7};
 }
 let preferences = {draft:defaultDraft(),saved:[],favorites:[],activeId:null};
 try {
@@ -154,11 +154,11 @@ bind=function(){baseBind();
 const saveView=$('#save').onclick;
 $('#save').onclick=()=>state.view==='custom'?saveDashboardDialog():saveView();
 const baseRender=render;
-render=function(){baseRender();$('#save').textContent=state.view==='custom'?'Save dashboard':'Save this view';$('#export').style.display=['overview','custom','signals','creatives','funnel','compare'].includes(state.view)?'block':'none';};
+render=function(){baseRender();$('#countryContext').textContent=marketLabel(state.market)+' · Country data is illustrative';$('#save').textContent=state.view==='custom'?'Save dashboard':'Save this view';$('#export').style.display=['overview','custom','signals','creatives','funnel','compare'].includes(state.view)?'block':'none';};
 function exportData(){
-  if(state.view==='custom'){const a=sum(windowFacts()),b=sum(windowFacts(true));return [['SAMPLE DATA','Value','Previous value','Source','Brand','Program','Market','Window days'],...preferences.draft.metrics.map(key=>[metricMap[key][1],a[key],b[key],metricMap[key][3],state.brand,state.program,state.market,state.period])];}
+  if(state.view==='custom'){const a=sum(windowFacts()),b=sum(windowFacts(true));return [['SAMPLE DATA','Value','Previous value','Source','Brand','Program','Market','Window days'],...preferences.draft.metrics.map(key=>[metricMap[key][1],a[key],b[key],metricMap[key][3],state.brand,state.program,marketLabel(state.market),state.period])];}
   const rows=state.view==='signals'?signalRows():state.view==='creatives'?sortRows(matchingCreatives(),state.sort,state.sortOrder):sortRows(state.view==='compare'?groups(state.group):state.view==='funnel'?groups('program'):state.view==='overview'?sortRows(creativeRows(),'spend','desc').slice(0,5):creativeRows(),currentTableSort().key,currentTableSort().order);
-  return [['SAMPLE DATA','Brand / group','Program','Market','Spend INR','Registrations','Day1 attendees','Paid enrolments','Net collections INR','Collection ROAS','Assessment','Evidence','Window days','Outcomes through'],...rows.map(r=>{const a=classifyPerformance(r);return [r.name,r.brand||(state.view==='compare'?state.group:'Program'),r.program||state.program,r.market||state.market,r.spend,r.regs,r.show,r.enrolled,r.net,r.roas,a.label,a.reason,state.period,'2026-12-06'];})];
+  return [['SAMPLE DATA','Brand / group','Program','Market','Spend INR','Registrations','Day1 attendees','Paid enrolments','Net collections INR','Collection ROAS','Assessment','Evidence','Window days','Outcomes through'],...rows.map(r=>{const a=classifyPerformance(r);return [r.name,r.brand||(state.view==='compare'?state.group:'Program'),r.program||state.program,r.market||marketLabel(state.market),r.spend,r.regs,r.show,r.enrolled,r.net,r.roas,a.label,a.reason,state.period,'2026-12-06'];})];
 }
 $('#export').onclick=()=>{download('growthos-'+state.view+'-sample.csv',csv(exportData()),'text/csv');showToast('Exported the current filtered and sorted view.');};
 // Keep the familiar entry point first, with customization and signals alongside it.

@@ -69,3 +69,9 @@ This repository is private and contains synthetic sample data only. Invite your 
 Default evidence gate: at least ₹10,000 spend and 100 registrations, with valid ROAS, show-up, and refund metrics. Below this gate the signal is **Insufficient data**. With enough evidence, **Working** means collection ROAS ≥ 2×, show-up ≥ 45%, and refund value ≤ 8%; **Not working** means ROAS or refunds fail; **Mixed signals** means only attendance fails. Edit targets in the performance view. These are configurable sample targets, not calibrated business recommendations, and recent cohorts remain provisional.
 
 CSV exports follow the active filters and ordering. Custom-dashboard exports contain the selected KPI totals and prior-period values. Saved layouts include brand, program, market, and acquisition window.
+
+## Countries
+
+The Market selector includes 27 countries grouped by region, plus All markets and International (excluding India). Country filters apply to current/prior periods, charts, creative details, metric values, performance signals, saved dashboards, and CSVs. Compare & learn can group by Country. Existing saved India/International filters remain compatible.
+
+Country values are illustrative: each original synthetic creative-day record is assigned to exactly one country. India fixtures remain in India; international fixtures rotate across 26 countries. This preserves the existing global/India/international totals, avoids copying the full international spend into every country, and keeps counts and funnel relationships intact. Some brand/program/country combinations have no sample records. All reporting remains in INR. This is not actual country delivery or a live Meta country breakdown.

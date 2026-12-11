@@ -77,3 +77,42 @@ test('metric source, availability, favourites, and empty views combine correctly
     assert.ok(a.nodes.get('#content').innerHTML.length>0);
   }
 });
+
+test('country totals partition the full dataset without duplicate spend or outcomes',()=>{
+  const a=app();
+  assert.equal(a.run('countries.length'),27);
+  for(const period of [7,28])for(const previous of [false,true]){
+    a.run(`Object.assign(state,{market:'all',period:${period}});var total=sum(windowFacts(${previous}));var parts=countries.map(c=>{state.market=c.code;return sum(windowFacts(${previous}));});`);
+    assert.equal(a.run(`fields.every(k=>parts.reduce((s,r)=>s+r[k],0)===total[k])`),true);
+    a.run(`state.market='International';var international=sum(windowFacts(${previous}));state.market='IN';var india=sum(windowFacts(${previous}));`);
+    assert.equal(a.run('fields.every(k=>international[k]+india[k]===total[k])'),true);
+  }
+  assert.equal(a.run(`countries.every(c=>{state.market=c.code;return windowFacts().length>0&&windowFacts().every(r=>r.country===c.code)&&windowFacts(true).every(r=>r.country===c.code);})`),true);
+  assert.equal(a.run(`matchesMarket(null,'International')||matchesMarket('ZZ','International')||matchesMarket('IN','International')`),false);
+});
+
+test('country comparisons and creative exports reconcile to the selected country',()=>{
+  const a=app();a.run(`Object.assign(state,{market:'all',view:'compare',group:'country'});var byCountry=groups('country');var globalTotal=sum(windowFacts());`);
+  assert.equal(a.run('byCountry.length'),27);
+  assert.equal(a.run('fields.every(k=>byCountry.reduce((s,r)=>s+r[k],0)===globalTotal[k])'),true);
+  a.run(`Object.assign(state,{market:'AE',view:'creatives'});`);
+  assert.equal(a.run(`creativeRows().every(c=>c.market==='United Arab Emirates')`),true);
+  assert.equal(a.run(`fields.every(k=>creativeRows().reduce((s,r)=>s+r[k],0)===sum(windowFacts())[k])`),true);
+  assert.equal(a.run(`exportData().length>1&&exportData().slice(1).every(r=>r[3]==='United Arab Emirates')`),true);
+  assert.equal(a.run(`groups('country').length===1&&groups('country')[0].name==='United Arab Emirates'`),true);
+});
+
+test('country selection survives dashboard reload and legacy India filters migrate',()=>{
+  const a=app();
+  assert.equal(a.run(`validFilters({market:'India'}).market`),'IN');
+  assert.equal(a.run(`validFilters({market:'International'}).market`),'International');
+  a.run(`preferences.saved=[{...defaultDraft(),id:'uae',filters:{market:'AE',period:28}}];persistPreferences();`);
+  const b=app(Object.fromEntries(a.storage));b.run(`loadDashboard('uae');`);
+  assert.equal(b.run('state.market'),'AE');
+  assert.equal(b.nodes.get('#market').value,'AE');
+  b.storage.set('growthos-view',JSON.stringify({view:'overview',market:'India'}));b.run('restore()');
+  assert.equal(b.run('state.market'),'IN');
+  b.run(`Object.assign(state,{market:'AE',brand:'Outskill',program:'Claude Workshop'});`);
+  assert.equal(b.run('windowFacts().length'),0);
+  for(const view of ['overview','custom','creatives','signals','funnel','compare','metrics'])b.run(`state.view='${view}';render();`);
+});
