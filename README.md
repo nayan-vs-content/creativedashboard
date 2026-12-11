@@ -20,12 +20,12 @@ Open http://127.0.0.1:4318 in your browser. Stop the server with Ctrl+C.
 
 - Overview: spend, registrations, collections, ROAS, and trends.
 - Creative library: search, format filters, ascending/descending sorting, clickable column headings, cards/table views, and drilldowns.
-- Custom dashboards: select up to 8 KPIs, choose/reorder sections, save named layouts and filters, reload or delete saved dashboards.
+- Custom dashboards: select any number of KPIs, choose/reorder sections, save named layouts and filters, reload or delete saved dashboards.
 - What’s working: Working, Not working, Mixed signals, and Insufficient data, with editable evidence thresholds and performance targets.
 - Workshop funnel: attendance, pitch conversion, enrolments, certificate revenue, and refunds.
 - Comparisons by format, message, creator, program, brand, and market.
 - Experiment board and saved views, stored in the browser's localStorage.
-- Metric library: 62 definitions with category/source/availability filters, favourites, formulas, and one-click additions to the custom dashboard.
+- Metric library: full-funnel definitions and 66 Meta metric definitions with category/source/availability filters, favourites, formulas, and one-click additions to the custom dashboard.
 - CSV exports, research brief, and proposed Meta + internal database contract.
 
 ## Files
@@ -75,3 +75,19 @@ CSV exports follow the active filters and ordering. Custom-dashboard exports con
 The Market selector includes 27 countries grouped by region, plus All markets and International (excluding India). Country filters apply to current/prior periods, charts, creative details, metric values, performance signals, saved dashboards, and CSVs. Compare & learn can group by Country. Existing saved India/International filters remain compatible.
 
 Country values are illustrative: each original synthetic creative-day record is assigned to exactly one country. India fixtures remain in India; international fixtures rotate across 26 countries. This preserves the existing global/India/international totals, avoids copying the full international spend into every country, and keeps counts and funnel relationships intact. Some brand/program/country combinations have no sample records. All reporting remains in INR. This is not actual country delivery or a live Meta country breakdown.
+
+## Metrics, calculations, dates, and video
+
+- **Meta metrics:** 66 typed definitions cover delivery, traffic, video, conversion events/value, engagement, and ad-level diagnostics. Exact provider mappings appear in the library. Metrics without sample facts remain null, with a Needs dashboard sync label. Reach/unique metrics are never summed; all, link, and outbound clicks are separate.
+- **No KPI-count cap:** layouts can contain any number of selectable metrics, with responsive wrapping and reordering.
+- **Calculated metrics:** Build a metric in the library or custom dashboard. Use numeric field keys, constants, +, -, *, /, and parentheses. Percent formats expect fractions. The parser never executes JavaScript; it rejects unknown fields and cycles. Null inputs, zero denominators, and non-finite results stay null. Formulas evaluate after aggregating the filtered facts and save in this browser.
+- **Custom dates:** choose Custom date range, enter inclusive start/end dates, then Apply. Maximum window: 366 days; invalid and future dates are rejected. The preceding comparison uses the same number of days. Incomplete sample coverage is disclosed and unavailable prior comparisons are blank. Saved dashboards and exports preserve both dates. Historical sample presets stay anchored to the fixture end (6 Dec 2026); Today uses Asia/Kolkata.
+- **Video player:** video creatives open an HTML5 player with native controls, play/pause/replay, retry, inline playback, and cleanup when the dialog closes. The bundled six-second H.264/yuv420p fast-start MP4 is a silent motion demonstration, not an actual ad. Static creatives remain static.
+
+### Live integration status
+
+Composio Meta MCP authorization and ads_read were verified on 11 Dec 2026, including a successful read of real Outskill insights. The requested scope is all GrowthSchool and Outskill ad accounts. No private reporting rows, tokens, or signed ad-media URLs are included in this repository.
+
+The website remains a static sample-data application. The Sites plugin eligibility/setup tool was unavailable in this environment, so an authorized hosted connector and renewable real-ad video URLs could not be configured. MCP access in the chat does not automatically give a deployed website access. Do not label this deployment as live. A future backend must maintain account-specific currency/timezone, attribution windows, pagination, fresh media URLs, and visitor authorization. Never combine INR/USD/SGD amounts without explicit FX conversion, and never add Meta purchases to DB collections.
+
+New application modules: `reporting.js` (dates), `meta-metrics.js` (definitions), `metric-builder.js` (safe formulas), and `media.js` (playback). Run `node --test tests/dashboard.test.cjs` for the regression suite.

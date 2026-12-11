@@ -8,7 +8,7 @@ function app(saved = {}) {
   const nodes = new Map(), storage = new Map(Object.entries(saved));
   const node = () => ({style:{},classList:{add(){},remove(){}},addEventListener(){},prepend(){},showModal(){},close(){}});
   const context = vm.createContext({document:{querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s);},querySelectorAll(){return [];},createElement:node},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},window:{scrollTo(){}},location:{hash:''},setTimeout(){},FormData:class {constructor(form){this.fields=form.fields;}get(k){return this.fields[k]??null;}getAll(k){return this.fields[k]||[];}}});
-  for(const file of ['app.js','features.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist',file),'utf8'),context,{filename:file});
+  for(const file of ['app.js','reporting.js','meta-metrics.js','metric-builder.js','features.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist',file),'utf8'),context,{filename:file});
   return {run:code=>vm.runInContext(code,context),nodes,storage};
 }
 
@@ -115,4 +115,54 @@ test('country selection survives dashboard reload and legacy India filters migra
   b.run(`Object.assign(state,{market:'AE',brand:'Outskill',program:'Claude Workshop'});`);
   assert.equal(b.run('windowFacts().length'),0);
   for(const view of ['overview','custom','creatives','signals','funnel','compare','metrics'])b.run(`state.view='${view}';render();`);
+});
+
+test('custom dates use inclusive bounds and an equal immediately preceding window',()=>{
+  const a=app();a.run(`Object.assign(state,dateFilters({dateMode:'custom',startDate:'2026-11-01',endDate:'2026-11-10'}));`);
+  assert.equal(a.run('reportRange().days'),10);
+  assert.equal(a.run('reportRange(true).start'),'2026-10-22');
+  assert.equal(a.run('reportRange(true).end'),'2026-10-31');
+  assert.equal(a.run('windowFacts().every(r=>r.d>=20&&r.d<=29)'),true);
+  a.run(`Object.assign(state,dateFilters({dateMode:'custom',startDate:'2026-12-06',endDate:'2026-12-06'}));`);
+  assert.equal(a.run('windowFacts().length'),12);
+  assert.equal(a.run('reportRange().days'),1);
+  assert.match(a.run(`dateError('2026-02-30','2026-03-01')`),/valid/);
+  assert.match(a.run(`dateError('2026-12-06','2026-11-30')`),/before/);
+  assert.match(a.run(`dateError('2099-01-01','2099-01-02')`),/future/);
+  a.run(`Object.assign(state,dateFilters({dateMode:'custom',startDate:'2026-10-12',endDate:'2026-10-20'}));`);
+  assert.equal(a.run('sum(windowFacts(true)).spend'),null);
+  a.run(`state.view='custom'`);
+  assert.equal(a.run('exportData()[1].slice(-2).join()'),'2026-10-12,2026-10-20');
+});
+
+test('unlimited metric selections and custom ranges survive save/reload',()=>{
+  const a=app();a.run(`preferences.draft.metrics=Object.keys(metricMap).slice(0,25);preferences.saved=[{...preferences.draft,id:'many',filters:{dateMode:'custom',startDate:'2026-11-02',endDate:'2026-11-20'}}];persistPreferences();`);
+  const b=app(Object.fromEntries(a.storage));b.run(`loadDashboard('many');`);
+  assert.equal(b.run('preferences.draft.metrics.length'),25);
+  assert.equal(b.run('reportRange().start'),'2026-11-02');
+  assert.equal(b.run('reportRange().end'),'2026-11-20');
+});
+
+test('formula parser respects precedence, missing data and zero denominators without code execution',()=>{
+  const a=app();
+  assert.equal(a.run(`evaluateFormula(parseFormula('(spend + 100) / regs * 2').root,k=>({spend:900,regs:10})[k])`),200);
+  assert.equal(a.run(`evaluateFormula(parseFormula('spend / regs').root,k=>({spend:900,regs:0})[k])`),null);
+  assert.equal(a.run(`evaluateFormula(parseFormula('spend / reach').root,k=>({spend:900,reach:null})[k])`),null);
+  for(const expression of ['spend.constructor','alert(1)','spend;1','spend +','unknown / regs','spend ** 2'])assert.throws(()=>a.run(`parseFormula(${JSON.stringify(expression)})`));
+  assert.throws(()=>a.run(`formulaGraph([{key:'calc_a',formula:'calc_b+1'},{key:'calc_b',formula:'calc_a+1'}])`),/Circular/);
+  assert.throws(()=>a.run(`formulaGraph([{key:'calc_a',formula:'calc_a+1'}])`),/Circular/);
+});
+
+test('calculated metrics use filtered totals, persist definitions, and do not invent missing Meta values',()=>{
+  const defs=[{key:'calc_cpl',name:'My CPL',formula:'spend / regs',format:'money'},{key:'calc_double',name:'Double CPL',formula:'calc_cpl * 2',format:'money'}];
+  const a=app({'growthos-formulas-v1':JSON.stringify(defs)});a.run(`state.market='AE';`);
+  assert.equal(a.run('sum(windowFacts()).calc_cpl'),a.run('sum(windowFacts()).cpl'));
+  assert.equal(a.run('sum(windowFacts()).calc_double'),2*a.run('sum(windowFacts()).cpl'));
+  assert.equal(a.run('sum(windowFacts()).reach'),null);
+  assert.equal(a.run('sum(windowFacts()).metaLeads'),null);
+  assert.equal(a.run(`metricAvailability(dictionary.find(r=>r[4]==='reach'))`),'sync');
+  assert.equal(a.run(`fmtMetric('reach',null)`),'—');
+  assert.equal(a.run(`fmtMetric('v15',123)`),'123');
+  assert.equal(a.run(`new Set(metaDefinitions.map(r=>r.key)).size===metaDefinitions.length`),true);
+  assert.equal(a.run(`metaDefinitions.length`),66);
 });
