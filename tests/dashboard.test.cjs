@@ -166,3 +166,30 @@ test('calculated metrics use filtered totals, persist definitions, and do not in
   assert.equal(a.run(`new Set(metaDefinitions.map(r=>r.key)).size===metaDefinitions.length`),true);
   assert.equal(a.run(`metaDefinitions.length`),66);
 });
+
+test('campaign and ad set filters partition spend and keep Meta/DB totals in the selected hierarchy',()=>{
+  const a=app();
+  assert.equal(a.run(`var baselineSpend=sum(windowFacts()).spend;var campaignIds=[...new Set(creatives.map(c=>c.campaignId))];campaignIds.reduce((total,campaign)=>{state.campaign=campaign;return total+sum(windowFacts()).spend;},0)===baselineSpend`),true);
+  a.run(`Object.assign(state,{campaign:creatives.find(c=>c.id==='OS-005').campaignId,adset:'all',view:'creatives'});`);
+  assert.equal(a.run(`hierarchyOptions('adset').length`),2);
+  assert.equal(a.run(`var campaignSpend=sum(windowFacts()).spend;hierarchyOptions('adset').reduce((total,option)=>{state.adset=option.id;return total+sum(windowFacts()).spend;},0)===campaignSpend`),true);
+  assert.equal(a.run(`creativeRows().every(c=>c.campaignId===state.campaign&&c.adsetId===state.adset)`),true);
+  assert.equal(a.run(`sum(windowFacts()).regs===creativeRows().reduce((n,c)=>n+c.regs,0)`),true);
+  assert.equal(a.run(`var exported=exportData();exported.slice(1).every(r=>r[exported[0].indexOf('Ad set ID')]===state.adset)`),true);
+  assert.equal(a.run(`exported[0].indexOf('Meta · Meta ROAS')<exported[0].indexOf('DB · Registrations')`),true);
+});
+
+test('hierarchy selection persists in dashboards, resets incompatible children, and combines with country/date filters',()=>{
+  const a=app();
+  a.run(`var sample=creatives.find(c=>c.id==='OS-003');Object.assign(state,{brand:'Outskill',campaign:sample.campaignId,adset:sample.adsetId,market:facts.find(r=>r.id===sample.id&&r.d===20).country,dateMode:'custom',startDate:'2026-11-01',endDate:'2026-11-10',period:10});preferences.saved=[{...defaultDraft(),id:'hierarchy',filters:validFilters(state)}];persistPreferences();`);
+  assert.equal(a.run(`windowFacts().length>0&&windowFacts().every(r=>r.country===state.market&&r.d>=20&&r.d<=29&&filteredCreatives().some(c=>c.id===r.id&&c.adsetId===state.adset))`),true);
+  const b=app(Object.fromEntries(a.storage));b.run(`loadDashboard('hierarchy')`);
+  assert.equal(b.run('state.campaign'),a.run('state.campaign'));
+  assert.equal(b.run('state.adset'),a.run('state.adset'));
+  b.nodes.get('#brand').onchange({target:{value:'GrowthSchool'}});
+  assert.equal(b.run(`state.campaign==='all'&&state.adset==='all'`),true);
+  b.run(`Object.assign(state,{brand:'Outskill',campaign:creatives[0].campaignId,adset:creatives[0].adsetId});`);
+  b.nodes.get('#campaign').onchange({target:{value:b.run(`creatives.find(c=>c.id==='OS-005').campaignId`)}});
+  assert.equal(b.run(`state.adset`),'all');
+  b.nodes.get('#reset').onclick();assert.equal(b.run(`state.campaign==='all'&&state.adset==='all'`),true);
+});
